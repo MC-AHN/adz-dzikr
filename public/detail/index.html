@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Surah Detail | Adz Dzikr</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <div class="nav-container">
+    <button class="btn-back" onclick="history.back()">← Back</button>
+    <button class="btn-next">Next Surah</button>
+  </div>
+
+  <header>
+    <h1 id="arabTitle"></h1>
+    <h3 id="latinTitle"></h3>
+  </header>
+
+  <div id="list"></div>
+
+  <script>
+    const arabTitle = document.getElementById("arabTitle");
+    const latinTitle = document.getElementById("latinTitle");
+    const list = document.getElementById("list");
+    const btnNext = document.querySelector(".btn-next");
+
+    btnNext.addEventListener("click", () => {
+      const currentParam = parseInt(new URLSearchParams(window.location.search).get("nomor"));
+      if (currentParam < 114) {
+        window.location.href = `index.html?nomor=${currentParam + 1}`;
+      } else {
+        alert("This is the last surah (An-Nas).");
+      }
+    });
+
+    const param = new URLSearchParams(window.location.search).get("nomor");
+    const QURAN_API_URL = `https://quran.ppqita.my.id/api/quran?surat=${param}&pageSize=286&pageNumber=1&token=TADABBUR_EMAILKU&audio=true&perkata=true`;
+
+    let currentAudio = null;
+    let activePausedId = null;
+
+    async function fetchQuranDetail() {
+      try {
+        const response = await fetch(QURAN_API_URL);
+        if (!response.ok) return;
+
+        const { data } = await response.json();
+        arabTitle.textContent = data[0].surah.nama;
+        latinTitle.textContent = data[0].surah.nama_latin;
+
+        const fullAudioUrl = data[0].ayat.audio.alafasy;
+        const lastSlashIndex = fullAudioUrl.lastIndexOf("/");
+        const dynamicBaseUrl = fullAudioUrl.substring(0, lastSlashIndex);
+
+        data.forEach((d) => {
+          const numAyat = d.ayat.number.inSurah;
+          const numQuran = d.ayat.number.inQuran;
+          const audioUrl = `http://localhost:4000/proxy/${numQuran}?base_url=${dynamicBaseUrl}`;
+
+          const div = document.createElement("div");
+          div.className = "kotak";
+          div.innerHTML = `
+                        <h2>
+                            <div class="audio-controls">
+                                <img id="pause${numQuran}" src="../asset/pause.png" style="display:none;">
+                                <img id="play${numQuran}" src="../asset/play-buttton.png">
+                            </div>
+                            <div class="arabic-text">
+                                ${d.ayat.arab} <span class="nomor-ayat">${numAyat}</span>
+                            </div>
+                        </h2>
+                        <p class="latin-text">${d.ayat.latin}</p>
+                        <p class="translation-text">${d.ayat.translation}</p>
+                    `;
+          list.appendChild(div);
+
+          const playBtn = document.getElementById(`play${numQuran}`);
+          const pauseBtn = document.getElementById(`pause${numQuran}`);
+
+          // --- Play Logic ---
+          playBtn.addEventListener("click", () => {
+            if (currentAudio) {
+              currentAudio.pause();
+              if (activePausedId) {
+                document.getElementById(activePausedId).style.display = "none";
+                document.getElementById(activePausedId.replace("pause", "play")).style.display = "block";
+              }
+            }
+
+            currentAudio = new Audio(audioUrl);
+            currentAudio.play().catch(() => {
+              pauseBtn.style.display = "none";
+              playBtn.style.display = "block";
+            });
+
+            activePausedId = pauseBtn.id;
+            playBtn.style.display = "none";
+            pauseBtn.style.display = "block";
+
+            currentAudio.onended = () => {
+              pauseBtn.style.display = "none";
+              playBtn.style.display = "block";
+              const nextBtn = document.getElementById(`play${numQuran + 1}`);
+              if (nextBtn) nextBtn.click();
+            };
+          });
+
+          // --- Pause Logic ---
+          pauseBtn.addEventListener("click", () => {
+            if (currentAudio) currentAudio.pause();
+            pauseBtn.style.display = "none";
+            playBtn.style.display = "block";
+            currentAudio = null;
+            activePausedId = null;
+          });
+        });
+      } catch (error) {
+        console.error("Error:", error);
+      }
+    }
+
+    fetchQuranDetail();
+  </script>
+</body>
+
+</html>

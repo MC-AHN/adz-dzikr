@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memorization Notes | Adz Dzikr</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Assalamualaikum, <span id="username">...</span>!</h1>
+            <div class="nav-group">
+                <a href="../index.html" class="btn-quran">Quran Home</a>
+                <a href="../logout/index.html" class="btn-logout">Logout</a>
+            </div>
+        </header>
+
+        <main>
+            <h2 style="font-size: 14px; color: var(--text-muted); margin-bottom: 20px;">MY MEMORIZATION NOTES</h2>
+            <form id="addTodoForm">
+                <div class="form-group">
+                    <label>Surah Name</label>
+                    <input type="text" id="surahInput" placeholder="e.g. Al-Baqarah" required>
+                </div>
+                <div class="form-group">
+                    <label>Verse (Ayat)</label>
+                    <input type="text" id="ayatInput" placeholder="e.g. 1-5" required>
+                </div>
+                <div class="form-group flex-wide">
+                    <label>Personal Note</label>
+                    <input type="text" id="noteInput" placeholder="Add a memory tip...">
+                </div>
+                <button type="submit">Add Note</button>
+            </form>
+            
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 50px"></th>
+                        <th style="width: 200px">Surah</th>
+                        <th style="width: 150px">Verse</th>
+                        <th>Note</th>
+                        <th style="width: 100px">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="todoBody"></tbody>
+            </table>
+        </main>
+    </div>
+
+    <script>
+        const usernameSpan = document.getElementById('username');
+        const addTodoForm = document.getElementById('addTodoForm');
+        const surahInput = document.getElementById('surahInput');
+        const ayatInput = document.getElementById('ayatInput');
+        const noteInput = document.getElementById('noteInput');
+        const tableBody = document.getElementById('todoBody');
+
+        // Authentication Check
+        (async () => {
+            try {
+                const res = await fetch('/api/me');
+                if (!res.ok) { window.location.href = '../login/'; return; }
+                const { success, data } = await res.json();
+                if (success) {
+                    usernameSpan.textContent = data.name;
+                    fetchTodos();
+                } else { window.location.href = '../login/'; }
+            } catch (e) { window.location.href = '../login/'; }
+        })();
+
+        // Fetching Data with English Labels
+        const fetchTodos = async () => {
+            try {
+                const res = await fetch('/api/todos');
+                const { success, data } = await res.json();
+                if (success) {
+                    tableBody.innerHTML = '';
+                    data.forEach(todo => {
+                        const tr = document.createElement('tr');
+                        const isDone = todo.status === 'completed';
+                        if (isDone) tr.classList.add('completed');
+
+                        tr.innerHTML = `
+                            <td><input type="checkbox" id="check${todo.id}" ${isDone ? 'checked' : ''}></td>
+                            <td><strong style="color: #4776e6">${todo.surah}</strong></td>
+                            <td><span style="background: #f1f5f9; padding: 4px 8px; border-radius: 6px; font-weight: 600;">${todo.ayat}</span></td>
+                            <td style="color: #718096">${todo.note || '-'}</td>
+                            <td><button class="btn-delete" id="del${todo.id}">Delete</button></td>
+                        `;
+                        tableBody.appendChild(tr);
+
+                        document.getElementById(`check${todo.id}`).addEventListener('change', async function() {
+                            await fetch(`/api/todos/${todo.id}/status`, {
+                                method: 'PUT',
+                                headers: {'Content-Type': 'application/json'},
+                                body: JSON.stringify({ status: this.checked ? 'completed' : 'pending' })
+                            });
+                            fetchTodos();
+                        });
+
+                        document.getElementById(`del${todo.id}`).addEventListener('click', async () => {
+                            if (confirm('Are you sure you want to delete this note?')) {
+                                await fetch(`/api/todos/${todo.id}`, { method: 'DELETE' });
+                                fetchTodos();
+                            }
+                        });
+                    });
+                }
+            } catch (e) { console.error('Error fetching notes:', e); }
+        };
+
+        // Adding Data
+        addTodoForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const res = await fetch('/api/todos', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    surahValue: surahInput.value,
+                    ayatValue: ayatInput.value,
+                    noteValue: noteInput.value || null
+                })
+            });
+            if (res.ok) { addTodoForm.reset(); fetchTodos(); }
+        });
+    </script>
+</body>
+</html>

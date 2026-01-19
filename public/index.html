@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quran List Surah | Adz Dzikr</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <div id="title">
+    <h1>Quran <span style="color: #2d3748; font-weight: 400;">Explorer</span></h1>
+    <div id="button">
+      <a href="./register/index.html"><button>Register</button></a>
+      <a href="./todos/index.html"><button>My Notes</button></a>
+    </div>
+  </div>
+
+  <div id="list">
+  </div>
+
+  <script>
+    const list = document.getElementById("list");
+    const QURAN_API_URL = "https://quran.ppqita.my.id/api/quran?listSurah=true&token=TADABBUR_EMAILKU";
+
+    async function ambilDanTampilkanDataQuran() {
+      try {
+        const response = await fetch(QURAN_API_URL);
+        if (!response.ok) return;
+
+        const { data } = await response.json();
+
+        data.forEach((d) => {
+          const div = document.createElement("div");
+          div.className = "surah";
+          div.innerHTML = `
+                        <div class="surah-num">${d.nomor}</div>
+                        <p class="arabic">${d.nama}</p>
+                        <p class="latin">${d.nama_latin}</p>
+                        <p class="meaning">${d.arti}</p>
+                    `;
+
+          div.addEventListener("click", () => {
+            window.location.href = `detail/index.html?nomor=${d.nomor}`;
+          });
+
+          list.appendChild(div);
+        });
+      } catch (error) {
+        console.error("❌ Network error:", error.message);
+      }
+    }
+
+    ambilDanTampilkanDataQuran();
+  </script>
+</body>
+
+</html>
